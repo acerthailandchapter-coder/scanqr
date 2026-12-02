@@ -153,8 +153,9 @@
   <div id="modeAlert" class="alert d-none d-flex align-items-start gap-2" role="alert"></div>
   <div id="capAlert" class="alert alert-warning d-none align-items-start gap-2" role="status">
     <i class="bi bi-envelope-x"></i>
-    <div><strong>อีเมลวันนี้ครบเพดานแล้ว</strong> — ตอนนี้กดได้แค่ "พิมพ์ QR" ให้ผู้ลงทะเบียนถือไปเช็คอิน
-      · อีเมล QR ของคนที่ยังไม่ได้จะส่งให้อัตโนมัติวันถัดไป</div>
+    <div><strong id="capTitle">ส่งอีเมลเพิ่มไม่ได้ตอนนี้</strong> — <span id="capWhy"></span>
+      <br>ระหว่างนี้กดได้แค่ "พิมพ์ QR" ให้ผู้ลงทะเบียนถือไปเช็คอิน
+      · ระบบไม่ส่งเอง — คนที่ยังไม่ได้อีเมล ให้กด "ส่ง QR" เองอีกครั้งเมื่อแถบนี้หายไป</div>
   </div>
   <div id="problems" class="alert alert-warning d-none problems" role="alert"></div>
 
@@ -448,8 +449,28 @@ function kpi(iconName, cls, value, label) {
 
 // อีเมลวันนี้เต็มเพดาน → การ์ดเหลือแค่ปุ่มพิมพ์ QR (ไม่มีปุ่มส่ง/ส่งซ้ำ/แก้อีเมล) จะได้ไม่มีใครเจอ "ยังไม่ส่ง" กลางงาน
 var emailFull = false;
-function setEmailFull(full) {
+// info: { reason: 'cap'|'quota', sentToday, dailyCap, quotaLeft } — จาก dashOverview หรือผลกดส่ง
+function capText(info) {
+  info = info || {};
+  if (info.reason === 'cap') return {
+    title: 'ส่งอีเมลครบ ' + (info.dailyCap || 90) + ' ฉบับของวันนี้แล้ว',
+    why: 'เพดานของระบบ (กันโควตา Gmail หมด) จะเริ่มนับใหม่หลังเที่ยงคืน'
+  };
+  if (info.reason === 'quota') return {
+    title: 'โควตาส่งอีเมลของ Gmail ใกล้หมด' + (info.quotaLeft != null ? ' (เหลือ ' + info.quotaLeft + ')' : ''),
+    why: 'Gmail นับอีเมลทุกฉบับของบัญชีย้อนหลัง 24 ชั่วโมง (รวมฉบับเมื่อวาน) ไม่ได้รีเซ็ตตอนเที่ยงคืน'
+      + (info.sentToday != null ? ' — วันนี้ระบบส่งไป ' + info.sentToday + ' ฉบับ' : '')
+      + ' · โควตาคืนทีละส่วน ประมาณ 24 ชั่วโมงหลังเวลาที่ส่งแต่ละฉบับ'
+  };
+  return { title: 'ส่งอีเมลเพิ่มไม่ได้ตอนนี้', why: 'ถึงขีดจำกัดการส่งอีเมล' };
+}
+function setEmailFull(full, info) {
   var cap = document.getElementById('capAlert');
+  if (full) {
+    var t = capText(info);
+    document.getElementById('capTitle').textContent = t.title;
+    document.getElementById('capWhy').textContent = t.why;
+  }
   cap.classList.toggle('d-none', !full);
   cap.classList.toggle('d-flex', full);
   if (full === emailFull) return;
@@ -458,7 +479,7 @@ function setEmailFull(full) {
 }
 function loadOverview(silent) {
   return call('dashOverview').then(function (o) {
-    setEmailFull(!!o.emailFull);
+    setEmailFull(!!o.emailFull, { reason: o.emailFullReason, sentToday: o.sentToday, dailyCap: o.dailyCap, quotaLeft: o.quotaLeft });
     var mode = document.getElementById('mode');
     var alertBox = document.getElementById('modeAlert');
     alertBox.textContent = '';
@@ -782,7 +803,7 @@ function doSend(m, btn, emailInput, editing, markPaid, confirmResend, card, sent
           else toast('info', 'ยกเลิก — ไม่ได้ส่งซ้ำ');
         });
       }
-      if (r.outcome === 'cap' || r.outcome === 'quota') setEmailFull(true);
+      if (r.outcome === 'cap' || r.outcome === 'quota') { setEmailFull(true, { reason: r.outcome }); loadOverview(true); }
       var kinds = { print_only: 'ok', sent: 'ok', test_sent: 'ok', dry_run: 'info', blocked: 'bad', skipped: 'warn', error: 'bad', cap: 'warn', quota: 'warn' };
       if (r.outcome === 'print_only') r.message = 'ยืนยันชำระแล้ว — เปิดหน้าพิมพ์ QR';
       var prefix = { sent: 'ส่งแล้ว — ', test_sent: 'ส่งเข้า TEST_EMAIL — ', dry_run: 'โหมดทดสอบ — ', blocked: 'ไม่ส่ง: ', skipped: 'ข้าม: ', error: 'ส่งไม่สำเร็จ ระบบจะลองใหม่รอบถัดไป: ', cap: 'ยังไม่ส่ง: ', quota: 'ยังไม่ส่ง: ' };
