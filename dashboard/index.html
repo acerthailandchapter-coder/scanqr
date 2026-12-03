@@ -507,7 +507,7 @@ function loadOverview(silent) {
     k.appendChild(kpi('bi-qr-code-scan', 'bg-soft-success', o.qrSent + ' / ' + o.total, 'ได้ QR แล้ว'));
     k.appendChild(kpi('bi-wallet2', 'bg-soft-primary', (o.payment.paid || 0) + (o.payment.exempt || 0), 'ชำระแล้ว + ยกเว้น'));
     k.appendChild(kpi('bi-hourglass-split', 'bg-soft-warning', o.queue.pending || 0, 'รอส่งในคิว'));
-    k.appendChild(kpi('bi-slash-circle', 'bg-soft-danger', (o.queue.blocked || 0) + (o.queue.error || 0), 'ถูกปฏิเสธ / พลาด'));
+    k.appendChild(kpi('bi-slash-circle', 'bg-soft-danger', o.problemCount != null ? o.problemCount : (o.queue.blocked || 0) + (o.queue.error || 0), 'ถูกปฏิเสธ / พลาด'));
     k.appendChild(kpi('bi-send', 'bg-soft-info', o.sentToday + ' / ' + o.dailyCap, 'ส่งวันนี้ (เพดาน)'));
     k.lastChild.className = 'col-12 col-md';
   }).catch(function (e) {
